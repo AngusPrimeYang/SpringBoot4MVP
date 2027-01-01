@@ -25,7 +25,8 @@ spec first, model executes, tests and review keep it honest.
 - **Personal Access Tokens for systems/agents** — humans use JWT, agents
   use scoped, revocable PATs (`applications:read` / `applications:write`),
   hash-only storage, plaintext shown once, no role powers even for an
-  admin's token (see ADR 0004).
+  admin's token, and default-deny: a PAT reaches only endpoints explicitly
+  declared for its scope (see ADR 0004).
 - **Unified errors** — RFC 9457 `ProblemDetail` everywhere, stable
   `errorCode`, `traceId` in every response, no stack-trace leakage.
 - **AOP audit trail** — `@Auditable` annotation records actor, action,

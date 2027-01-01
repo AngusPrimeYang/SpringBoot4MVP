@@ -3,7 +3,6 @@ package com.angusyang.baseplate.sample;
 import com.angusyang.baseplate.platform.audit.Auditable;
 import com.angusyang.baseplate.platform.error.ApiException;
 import com.angusyang.baseplate.platform.error.ErrorCode;
-import com.angusyang.baseplate.platform.security.PatScopes;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -35,13 +34,11 @@ public class ApplicationService {
 
     @Auditable(action = "CREATE_APPLICATION", resource = "application")
     public ApplicationRequest create(String title, String description) {
-        requireScope(PatScopes.APPLICATIONS_WRITE);
         return repository.save(new ApplicationRequest(title, description, currentUser()));
     }
 
     @Transactional(readOnly = true)
     public Page<ApplicationRequest> list(int page, int size, String sortField, boolean ascending) {
-        requireScope(PatScopes.APPLICATIONS_READ);
         if (!SORT_WHITELIST.contains(sortField)) {
             throw new ApiException(ErrorCode.INVALID_SORT,
                     "Sort field not allowed: " + sortField);
@@ -54,14 +51,13 @@ public class ApplicationService {
 
     @Transactional(readOnly = true)
     public ApplicationRequest get(Long id) {
-        requireScope(PatScopes.APPLICATIONS_READ);
         return getInternal(id);
     }
 
     /**
-     * Read without the scope check, for write operations that must load the
-     * row first: a write-only PAT may update/delete/submit without also
-     * holding the read scope. Ownership rules still apply via callers.
+     * Load + visibility check shared by read and write operations.
+     * PAT scope gating (incl. write-without-read) is declared once in
+     * SecurityConfig's PAT rule table; ownership rules apply here.
      */
     private ApplicationRequest getInternal(Long id) {
         ApplicationRequest app = find(id);
@@ -71,7 +67,6 @@ public class ApplicationService {
 
     @Auditable(action = "UPDATE_APPLICATION", resource = "application")
     public ApplicationRequest update(Long id, String title, String description) {
-        requireScope(PatScopes.APPLICATIONS_WRITE);
         ApplicationRequest app = getInternal(id);
         requireOwner(app);
         requireStatus(app, Status.DRAFT);
@@ -81,7 +76,6 @@ public class ApplicationService {
 
     @Auditable(action = "DELETE_APPLICATION", resource = "application")
     public void delete(Long id) {
-        requireScope(PatScopes.APPLICATIONS_WRITE);
         ApplicationRequest app = getInternal(id);
         requireOwner(app);
         requireStatus(app, Status.DRAFT);
@@ -90,7 +84,6 @@ public class ApplicationService {
 
     @Auditable(action = "SUBMIT_APPLICATION", resource = "application")
     public ApplicationRequest submit(Long id) {
-        requireScope(PatScopes.APPLICATIONS_WRITE);
         ApplicationRequest app = getInternal(id);
         requireOwner(app);
         return transition(app, Status.DRAFT, Status.SUBMITTED);
@@ -150,23 +143,4 @@ public class ApplicationService {
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 
-    /**
-     * Scope gate for PAT authentications (identified by SCOPE_ authorities).
-     * JWT authentications carry only ROLE_ authorities and are not
-     * scope-limited; their behavior is unchanged.
-     */
-    private void requireScope(String scope) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null) {
-            return;
-        }
-        boolean pat = auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().startsWith(PatScopes.AUTHORITY_PREFIX));
-        boolean granted = auth.getAuthorities().stream()
-                .anyMatch(a -> PatScopes.authority(scope).equals(a.getAuthority()));
-        if (pat && !granted) {
-            throw new ApiException(ErrorCode.FORBIDDEN,
-                    "Missing required scope: " + scope);
-        }
-    }
 }

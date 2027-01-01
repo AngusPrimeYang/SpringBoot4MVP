@@ -7,8 +7,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.Instant;
@@ -27,6 +33,27 @@ class PersonalAccessTokenApiTest {
 
     @Autowired MockMvc mockMvc;
     @Autowired ApiTokenRepository apiTokens;
+
+    /**
+     * Test-only endpoint with no PAT scope declared anywhere. It stands in
+     * for a future endpoint whose author forgets to declare PAT access:
+     * PATs must be denied by default, JWTs unaffected.
+     */
+    @RestController
+    static class ScopeProbeController {
+        @GetMapping("/api/test-scope-probe")
+        Map<String, String> probe() {
+            return Map.of("status", "ok");
+        }
+    }
+
+    @TestConfiguration
+    static class ProbeConfig {
+        @Bean
+        ScopeProbeController scopeProbeController() {
+            return new ScopeProbeController();
+        }
+    }
 
     private String login(String username, String password) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/auth/login")
@@ -195,6 +222,26 @@ class PersonalAccessTokenApiTest {
         List<String> titles = JsonPath.read(
                 list.getResponse().getContentAsString(), "$.content[*].title");
         assertThat(titles).doesNotContain("admin-pat-isolation");
+    }
+
+    @Test
+    void patDeniedByDefaultOnUndeclaredEndpoint() throws Exception {
+        String jwt = login("user", "user123");
+        IssuedPat pat = createPat(jwt,
+                "[\"applications:read\",\"applications:write\"]");
+        // No scope declared for this endpoint: even a read+write PAT is denied.
+        mockMvc.perform(get("/api/test-scope-probe")
+                        .header("Authorization", "Bearer " + pat.plaintext()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+        // JWT behavior is unchanged.
+        mockMvc.perform(get("/api/test-scope-probe")
+                        .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ok"));
+        // And unauthenticated is still 401, not 403.
+        mockMvc.perform(get("/api/test-scope-probe"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

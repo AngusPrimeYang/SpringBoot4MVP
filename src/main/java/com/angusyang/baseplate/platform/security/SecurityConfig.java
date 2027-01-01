@@ -23,7 +23,11 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.util.AntPathMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -97,7 +101,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                .requestMatchers("/api/**").authenticated()
+                .requestMatchers("/api/**").access(patScopeAuthorization())
                 .anyRequest().denyAll())
             .oauth2ResourceServer(oauth -> oauth
                 .bearerTokenResolver(resolver)
@@ -112,6 +116,53 @@ public class SecurityConfig {
                 .accessDeniedHandler((req, res, e) ->
                         ProblemDetailWriter.write(res, ErrorCode.FORBIDDEN)));
         return http.build();
+    }
+
+    /** One PAT-accessible endpoint: HTTP method + path pattern + required scope. */
+    private record PatRule(HttpMethod method, String pattern, String scope) {}
+
+    /**
+     * The complete list of endpoints a PAT may ever reach, with the scope
+     * each requires. This table is the single declaration point for PAT
+     * access: anything under /api/** not listed here is denied to PATs by
+     * default, so a new endpoint is closed to PATs until someone adds a
+     * row — forgetting to declare a scope can no longer leave a PAT
+     * unrestricted. Approve/reject and token management are deliberately
+     * absent (and also role-guarded). JWT authentications are unaffected.
+     */
+    private static final List<PatRule> PAT_RULES = List.of(
+            new PatRule(HttpMethod.GET, "/api/applications", PatScopes.APPLICATIONS_READ),
+            new PatRule(HttpMethod.GET, "/api/applications/*", PatScopes.APPLICATIONS_READ),
+            new PatRule(HttpMethod.POST, "/api/applications", PatScopes.APPLICATIONS_WRITE),
+            new PatRule(HttpMethod.PUT, "/api/applications/*", PatScopes.APPLICATIONS_WRITE),
+            new PatRule(HttpMethod.DELETE, "/api/applications/*", PatScopes.APPLICATIONS_WRITE),
+            new PatRule(HttpMethod.POST, "/api/applications/*/submit", PatScopes.APPLICATIONS_WRITE));
+
+    private AuthorizationManager<RequestAuthorizationContext> patScopeAuthorization() {
+        AntPathMatcher matcher = new AntPathMatcher();
+        return (authentication, context) -> {
+            Authentication auth = authentication.get();
+            boolean authenticated = auth != null && auth.isAuthenticated()
+                    && !"anonymousUser".equals(auth.getName());
+            if (!authenticated) {
+                return new AuthorizationDecision(false);
+            }
+            boolean pat = auth.getAuthorities().stream()
+                    .anyMatch(a -> a.getAuthority().startsWith(PatScopes.AUTHORITY_PREFIX));
+            if (!pat) {
+                return new AuthorizationDecision(true);
+            }
+            var request = context.getRequest();
+            String path = request.getRequestURI()
+                    .substring(request.getContextPath().length());
+            boolean granted = PAT_RULES.stream()
+                    .filter(rule -> rule.method().matches(request.getMethod()))
+                    .filter(rule -> matcher.match(rule.pattern(), path))
+                    .anyMatch(rule -> auth.getAuthorities().stream()
+                            .anyMatch(a -> PatScopes.authority(rule.scope())
+                                    .equals(a.getAuthority())));
+            return new AuthorizationDecision(granted);
+        };
     }
 
     private CorsConfigurationSource corsSource(SecurityProperties properties) {

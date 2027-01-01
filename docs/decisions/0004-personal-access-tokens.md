@@ -25,10 +25,16 @@ owner is an admin**. Consequences, all deliberate:
 - A PAT can never approve/reject (role-guarded) and can never manage
   tokens (management endpoints require a JWT role): a leaked PAT cannot
   mint more PATs.
-- Scope checks live in the service layer next to the ownership rules:
-  read operations require `applications:read`, write operations require
-  `applications:write`, and write scope does not imply read. JWT
-  authentications are not scope-limited.
+- PAT access is **default-deny**. `SecurityConfig` holds one declarative
+  table of the only endpoints a PAT may reach (method + path pattern +
+  required scope: reads need `applications:read`, writes need
+  `applications:write`, and write scope does not imply read), enforced by
+  an `AuthorizationManager` on `/api/**`. Any endpoint not in the table —
+  including future ones whose author forgets to declare PAT access — is
+  closed to PATs with 403. This replaced per-method `requireScope` calls
+  in the service layer, where a forgotten call would have left a PAT
+  unrestricted. JWT authentications are not scope-limited and their
+  behavior is unchanged; ownership rules still live in the service layer.
 - Ownership rules apply unchanged: an admin's PAT sees only the admin's
   own application requests, not everyone's.
 - Revocation is immediate (`revoked_at` timestamp) and independent of the
