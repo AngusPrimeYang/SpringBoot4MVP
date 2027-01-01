@@ -7,12 +7,21 @@ stages 0–8 against this repo: Speckit constitution/rules → call guides
 (`guides/`, one md per function) → this server → `dist/` → verification
 against the running baseplate.
 
-Tools (read-only first; write tools are a later batch):
+Tools:
 
-| Tool | Guide | Notes |
-|------|-------|-------|
-| `list_applications` | guides/list-applications.md | pagination + sort whitelist |
-| `get_application` | guides/get-application.md | owner/ADMIN only |
+| Tool | Guide | Scope | Notes |
+|------|-------|-------|-------|
+| `list_applications` | guides/list-applications.md | `applications:read` | pagination + sort whitelist |
+| `get_application` | guides/get-application.md | `applications:read` | owner/ADMIN only |
+| `create_application` | guides/create-application.md | `applications:write` | creates a DRAFT |
+| `update_application` | guides/update-application.md | `applications:write` | own DRAFT only |
+| `submit_application` | guides/submit-application.md | `applications:write` | DRAFT -> SUBMITTED |
+
+Delete, approve and reject are **deliberately not exposed** as tools (and
+have no call guides): an agent may create, edit and submit drafts, but
+destructive and approval actions stay with humans. For full use, mint a
+PAT with both `applications:read` and `applications:write` scopes; a
+read-only PAT can only call the two read tools.
 
 There is **no login tool** (see guides/authentication.md): tool arguments
 are filled by the model, so credentials must never pass through them.
@@ -35,7 +44,7 @@ Environment:
 
 - `BASEPLATE_TOKEN` — preferred. A Personal Access Token you minted
   outside the model (`POST /api/auth/tokens` with a login JWT; choose the
-  read-only `applications:read` scope for this server), used directly as
+  `applications:read` + `applications:write` scopes for full use, or read-only `applications:read` for query-only agents), used directly as
   the Bearer token. A PAT is long-lived, scope-limited, and individually
   revocable — the right credential for an agent. A login JWT also works
   here but expires in 60 minutes and carries your full role.
@@ -74,5 +83,4 @@ Or use the fallback credential pair instead of `BASEPLATE_TOKEN`:
 }
 ```
 
-Then ask the agent to call `list_applications` or `get_application`
-directly — no login step.
+Then ask the agent to call the tools directly — no login step.

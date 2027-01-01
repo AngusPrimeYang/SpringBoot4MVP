@@ -101,3 +101,13 @@ export async function listApplications(params) {
 export async function getApplication(id) {
     return request(`/api/applications/${id}`);
 }
+export async function createApplication(params) {
+    return request("/api/applications", { method: "POST", body: JSON.stringify(params) });
+}
+export async function updateApplication(params) {
+    const { id, ...body } = params;
+    return request(`/api/applications/${id}`, { method: "PUT", body: JSON.stringify(body) });
+}
+export async function submitApplication(id) {
+    return request(`/api/applications/${id}/submit`, { method: "POST" });
+}

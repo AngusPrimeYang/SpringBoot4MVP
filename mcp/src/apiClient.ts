@@ -125,3 +125,23 @@ export async function listApplications(params: {
 export async function getApplication(id: number): Promise<unknown> {
   return request(`/api/applications/${id}`);
 }
+
+export async function createApplication(params: {
+  title: string;
+  description?: string;
+}): Promise<unknown> {
+  return request("/api/applications", { method: "POST", body: JSON.stringify(params) });
+}
+
+export async function updateApplication(params: {
+  id: number;
+  title: string;
+  description?: string;
+}): Promise<unknown> {
+  const { id, ...body } = params;
+  return request(`/api/applications/${id}`, { method: "PUT", body: JSON.stringify(body) });
+}
+
+export async function submitApplication(id: number): Promise<unknown> {
+  return request(`/api/applications/${id}/submit`, { method: "POST" });
+}

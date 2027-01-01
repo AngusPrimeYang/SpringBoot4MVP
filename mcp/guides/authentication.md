@@ -12,9 +12,11 @@
 ## 端點說明
 - 憑證由使用者寫在 MCP client 設定檔的 `env` 區塊，server 啟動時讀取。
 - 方式一（優先）：`BASEPLATE_TOKEN`——使用者在模型外自行建立的
-  Personal Access Token（PAT，`bp_pat_` 開頭）。建議只給唯讀 scope
-  `applications:read`：長效、可單獨撤銷、不帶使用者角色權限，
-  是給 agent 的最小權限憑證。server 直接以
+  Personal Access Token（PAT，`bp_pat_` 開頭）。scope 依工具給：
+  唯讀工具需 `applications:read`、寫入工具（create/update/submit）
+  需 `applications:write`，完整使用建 read+write 兩種 scope；
+  只查詢的 agent 只給唯讀。PAT 長效、可單獨撤銷、不帶使用者
+  角色權限，是給 agent 的最小權限憑證。server 直接以
   `Authorization: Bearer <token>` 帶入。
 - 方式一的備選：`BASEPLATE_TOKEN` 也可填登入取得的 JWT，但 JWT
   60 分鐘過期且帶完整角色權限，僅適合短暫測試。
@@ -29,7 +31,7 @@
 
 | 變數 | 說明 |
 |------|------|
-| `BASEPLATE_TOKEN` | 優先。使用者在模型外建立的 PAT（唯讀 scope）；JWT 亦可但短效 |
+| `BASEPLATE_TOKEN` | 優先。使用者在模型外建立的 PAT（read 唯讀、read+write 完整使用）；JWT 亦可但短效 |
 | `BASEPLATE_USERNAME` | 備援帳號，須與密碼成對設定 |
 | `BASEPLATE_PASSWORD` | 備援密碼，須與帳號成對設定 |
 | `BASEPLATE_BASE_URL` | 選填，預設 `http://localhost:8080` |
@@ -42,7 +44,7 @@ JWT=$(curl -s -X POST http://localhost:8080/api/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"username":"<username>","password":"<password>"}' | jq -r .accessToken)
 
-# 2. 建立唯讀 PAT；明文 token 只在這次回應出現，填入 BASEPLATE_TOKEN
+# 2. 建立 PAT（完整使用給 read+write；只查詢就只給 read）；明文只出現一次
 curl -s -X POST http://localhost:8080/api/auth/tokens \
   -H "Authorization: Bearer $JWT" -H 'Content-Type: application/json' \
   -d '{"name":"mcp-agent","scopes":["applications:read"],"expiresInDays":90}'
@@ -65,15 +67,17 @@ curl -s -X POST http://localhost:8080/api/auth/tokens \
 - 未帶或 token 失效回 401 `UNAUTHENTICATED`（PAT 被撤銷或過期亦同）；
   設定了備援帳密時 server 會自動重新登入重試，僅設定
   `BASEPLATE_TOKEN` 時需使用者重新建立 PAT（或取得 JWT）並更新設定。
-- PAT scope 不足回 403 `FORBIDDEN`；本 server 的唯讀工具只需
-  `applications:read`。PAT 無法管理 token、無法 approve/reject。
+- PAT scope 不足回 403 `FORBIDDEN`；唯讀工具需 `applications:read`，
+  寫入工具需 `applications:write`（write 不含 read，反之亦然）。
+  PAT 無法管理 token、無法 approve/reject；delete/approve/reject
+  亦未做成工具，刪除與核准留給人。
 - Token 與密碼不得寫入 log、版控或對話；server 只存記憶體，
   不回傳、不記錄。
 
 ## 使用流程
-1. 使用者在模型外以 curl 登入並建立唯讀 PAT，或準備帳密。
+1. 使用者在模型外以 curl 登入並建立 PAT（依需要給 read 或 read+write），或準備帳密。
 2. 將 `BASEPLATE_TOKEN`（或帳密成對）寫入 MCP client 設定檔的 `env`。
-3. 直接呼叫 `list_applications`／`get_application`，server 自動帶入憑證。
+3. 直接呼叫工具（list/get/create/update/submit），server 自動帶入憑證。
 
 ## 注意事項
 - 不要要求模型提供、轉述或保管帳號、密碼或 token。

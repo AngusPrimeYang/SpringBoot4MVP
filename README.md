@@ -152,9 +152,12 @@ validation and auditing apply unchanged; audit rows therefore record
 source `REST`. It deliberately has no `login` tool: tool arguments are
 filled by the model, so credentials are injected via environment variables
 in the MCP client config (`BASEPLATE_TOKEN`, or username/password the
-server uses to log in itself) and never pass through the model. Read-only
-tools (`list_applications`, `get_application`) came first; write tools are
-a later batch.
+server uses to log in itself) and never pass through the model. Tools: `list_applications` / `get_application`
+(`applications:read` scope) and `create_application` /
+`update_application` / `submit_application` (`applications:write`
+scope). Delete, approve and reject are deliberately not exposed: an
+agent may create, edit and submit drafts, but destructive and approval
+actions stay with humans.
 
 ## Status
 
