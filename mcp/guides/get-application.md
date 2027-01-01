@@ -6,7 +6,7 @@
 
 ## 端點說明
 - `GET /api/applications/{id}`
-- 前置依賴：先以 login 取得 JWT；id 通常來自 list-applications 的結果。
+- 前置依賴：憑證已由環境變數注入（見 authentication.md），無 login 工具；id 通常來自 list-applications 的結果。
 - 僅 owner 本人或 ADMIN 可查。
 
 ## 必要參數
@@ -29,9 +29,9 @@
 - 未帶或 token 失效回 401 `UNAUTHENTICATED`。
 
 ## 使用流程
-1. login 取得 JWT。
+1. 確認 MCP client 設定檔的 `env` 已注入憑證（見 authentication.md）。
 2. （可選）先 list-applications 取得 id。
-3. 帶 token 呼叫本端點。
+3. 直接呼叫本端點。
 
 ## 注意事項
 - 不要臆造 id；先列表確認存在再查詢。

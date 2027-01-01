@@ -6,7 +6,7 @@
 
 ## 端點說明
 - `GET /api/applications`
-- 前置依賴：先以 login 取得 JWT，帶 `Authorization: Bearer <token>`。
+- 前置依賴：憑證已由環境變數注入（見 authentication.md），server 自動帶 `Authorization: Bearer <token>`；無 login 工具，模型不碰憑證。
 - USER 只看自己的申請單；ADMIN 看全部。
 
 ## 必要參數
@@ -32,8 +32,8 @@ status 可能值：DRAFT／SUBMITTED／APPROVED／REJECTED。
 - 未帶或 token 失效回 401 `UNAUTHENTICATED`。
 
 ## 使用流程
-1. login 取得 JWT。
-2. 帶 token 呼叫本端點，依 totalPages 決定是否翻頁。
+1. 確認 MCP client 設定檔的 `env` 已注入憑證（見 authentication.md）。
+2. 直接呼叫本端點，依 totalPages 決定是否翻頁。
 
 ## 注意事項
 - size 超過 100 會被截為 100，不報錯。

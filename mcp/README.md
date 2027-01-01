@@ -11,11 +11,14 @@ Tools (read-only first; write tools are a later batch):
 
 | Tool | Guide | Notes |
 |------|-------|-------|
-| `login` | guides/login.md | JWT kept in server memory, never logged |
 | `list_applications` | guides/list-applications.md | pagination + sort whitelist |
 | `get_application` | guides/get-application.md | owner/ADMIN only |
 
-API errors surface the ProblemDetail `errorCode` and `traceId` unchanged.
+There is **no login tool** (see guides/authentication.md): tool arguments
+are filled by the model, so credentials must never pass through them.
+Authentication is injected via environment variables in the MCP client
+config, outside the model's view. API errors surface the ProblemDetail
+`errorCode` and `traceId` unchanged.
 
 ## Run
 
@@ -30,8 +33,16 @@ node dist/index.mjs
 
 Environment:
 
+- `BASEPLATE_TOKEN` — preferred. A JWT you obtained outside the model
+  (e.g. `curl -X POST localhost:8080/api/auth/login ...`), used directly
+  as the Bearer token.
+- `BASEPLATE_USERNAME` + `BASEPLATE_PASSWORD` — fallback. The server
+  logs in itself on first use and re-logs-in automatically on 401.
 - `BASEPLATE_BASE_URL` — default `http://localhost:8080`
 - `BASEPLATE_MCP_PORT` — reserved for a future SSE transport, default `8895`
+
+If neither credential form is set, tools return a clear configuration
+error. Tokens/passwords are never logged or returned to the model.
 
 ## Client config example (opencode-style)
 
@@ -41,11 +52,24 @@ Environment:
     "baseplate": {
       "command": "node",
       "args": ["/absolute/path/to/SpringBoot4MVP/mcp/dist/index.mjs"],
-      "env": { "BASEPLATE_BASE_URL": "http://localhost:8080" }
+      "env": {
+        "BASEPLATE_BASE_URL": "http://localhost:8080",
+        "BASEPLATE_TOKEN": "<jwt-obtained-outside-the-model>"
+      }
     }
   }
 }
 ```
 
-Then ask the agent to call `login` (demo accounts are in the root README,
-local evaluation only), `list_applications`, `get_application`.
+Or use the fallback credential pair instead of `BASEPLATE_TOKEN`:
+
+```json
+"env": {
+  "BASEPLATE_BASE_URL": "http://localhost:8080",
+  "BASEPLATE_USERNAME": "<username>",
+  "BASEPLATE_PASSWORD": "<password>"
+}
+```
+
+Then ask the agent to call `list_applications` or `get_application`
+directly — no login step.

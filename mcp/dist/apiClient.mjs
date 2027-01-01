@@ -1,12 +1,24 @@
 /**
  * HTTP client for the Enterprise API Baseplate.
  * Base URL from BASEPLATE_BASE_URL (default http://localhost:8080).
- * JWT is kept in memory only and never logged.
+ *
+ * Authentication is injected through the MCP client's environment, outside
+ * the model's view. There is deliberately no login tool: tool arguments are
+ * filled by the model, so credentials must never pass through them.
+ *
+ * Preferred: BASEPLATE_TOKEN (a JWT the user obtained outside the model,
+ * e.g. via curl login) used directly as the Bearer token.
+ * Fallback: BASEPLATE_USERNAME + BASEPLATE_PASSWORD; the server logs in
+ * itself on first use and re-logs-in automatically on 401 (token expiry).
+ * Tokens/passwords are kept in memory only and never logged or returned.
  */
 const baseUrl = (process.env.BASEPLATE_BASE_URL ?? "http://localhost:8080").replace(/\/$/, "");
 /** Reserved for a future SSE/HTTP transport (skill stage 6). */
 export const reservedPort = Number(process.env.BASEPLATE_MCP_PORT ?? 8895);
-let accessToken = null;
+const envToken = process.env.BASEPLATE_TOKEN?.trim() || null;
+const envUsername = process.env.BASEPLATE_USERNAME?.trim() || null;
+const envPassword = process.env.BASEPLATE_PASSWORD || null;
+let accessToken = envToken;
 export class ApiError extends Error {
     status;
     problem;
@@ -18,10 +30,21 @@ export class ApiError extends Error {
         this.name = "ApiError";
     }
 }
-async function request(path, init = {}) {
+/** Raised when no usable credentials are configured in the environment. */
+export class ConfigurationError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = "ConfigurationError";
+    }
+}
+const CONFIG_HINT = "MCP authentication is not configured. Set BASEPLATE_TOKEN (preferred), " +
+    "or both BASEPLATE_USERNAME and BASEPLATE_PASSWORD, in the env block of " +
+    "your MCP client config (see guides/authentication.md). Credentials are " +
+    "injected via environment only; there is no login tool.";
+async function rawRequest(path, init, token) {
     const headers = { "Content-Type": "application/json" };
-    if (accessToken)
-        headers["Authorization"] = `Bearer ${accessToken}`;
+    if (token)
+        headers["Authorization"] = `Bearer ${token}`;
     const res = await fetch(`${baseUrl}${path}`, { ...init, headers });
     const text = await res.text();
     const body = text ? JSON.parse(text) : null;
@@ -30,17 +53,37 @@ async function request(path, init = {}) {
     }
     return body;
 }
-export async function login(username, password) {
-    const body = (await request("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ username, password }),
-    }));
+/** Log in with the env credentials and cache the JWT in memory. Internal only. */
+async function loginFromEnv() {
+    if (!envUsername || !envPassword) {
+        throw new ConfigurationError(CONFIG_HINT);
+    }
+    const body = (await rawRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ username: envUsername, password: envPassword }) }, null));
     accessToken = body.accessToken;
-    // Never return or log the token itself.
-    return { username: body.username, role: body.role };
 }
-export function isLoggedIn() {
-    return accessToken !== null;
+async function request(path, init = {}, retried = false) {
+    if (!accessToken) {
+        if (envUsername && envPassword) {
+            await loginFromEnv();
+        }
+        else {
+            throw new ConfigurationError(CONFIG_HINT);
+        }
+    }
+    try {
+        return await rawRequest(path, init, accessToken);
+    }
+    catch (err) {
+        // Token expired (or env token rejected): if fallback credentials are
+        // configured, re-login internally once and retry. Never surface or
+        // request credentials through the model.
+        if (err instanceof ApiError && err.status === 401 && !retried && envUsername && envPassword) {
+            accessToken = null;
+            await loginFromEnv();
+            return request(path, init, true);
+        }
+        throw err;
+    }
 }
 export async function listApplications(params) {
     const q = new URLSearchParams();

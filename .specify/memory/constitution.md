@@ -20,7 +20,11 @@ REST controller 與 MCP 工具都是薄 adapter；權限、驗證、狀態機、
 ### III. 安全預設值
 Stateless JWT（HS256、環境變數提供密鑰）、BCrypt、method-level
 `@PreAuthorize`、CORS 白名單、安全標頭。Token 不得寫入 log 或版控；
-demo 帳號僅供本機評估，README 必須明示。
+demo 帳號僅供本機評估，README 必須明示。**模型永遠不碰憑證**：
+MCP 不得提供 login 工具（工具參數由模型填寫，憑證會經過模型
+context 與 log）；憑證一律由 MCP client 設定檔的環境變數注入
+（`BASEPLATE_TOKEN` 優先，或帳密成對由 server 自行登入），
+驗證在模型視野外完成。
 
 ### IV. 稽核不可繞過
 寫入型業務動作以 `@Auditable` AOP 記錄 actor/action/resource/result/
@@ -53,7 +57,7 @@ API 與 schema 皆為自有，故適配如下，明文記錄、不默默忽略�
 1. 新程式獨立檔案：適用（MCP 全部置於 `mcp/`，不汙染 Java 原始碼）。
 2. 驗證／查詢沿用既有函式：適用於 API 層——MCP 不重做驗證，
    一律經 REST API 走既有 service 規則。
-3. 不改 DB schema：本階段適用（MCP 唯讀＋登入，不需 schema 變更）；
+3. 不改 DB schema：本階段適用（MCP 唯讀工具、憑證環境注入，不需 schema 變更）；
    未來底板演進允許改 schema，但須更新 spec 與 ADR。
 4. 沿用既有 ViewModel：對應為沿用既有 DTO 形狀
    （ApplicationResponse／PageResponse），MCP 不另造回應格式。
@@ -66,4 +70,5 @@ API 與 schema 皆為自有，故適配如下，明文記錄、不默默忽略�
   skill 產物（constitution／rules／呼叫指南）依 skill 使用繁體中文。
 - 本 constitution 修訂須註明日期與理由。
 
-**Version**: 1.0.0 | **Ratified**: 2027-01-01 | **Last Amended**: 2027-01-01
+**Version**: 1.0.1 | **Ratified**: 2027-01-01 | **Last Amended**: 2027-01-01
+（1.0.1：移除 MCP login 工具，憑證改環境變數注入——模型永遠不碰憑證。）

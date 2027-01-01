@@ -115,11 +115,14 @@ end to end (stages 0-8): Speckit constitution and rules derived from the
 existing spec/ADRs, one call guide per function (`mcp/guides/`), then a
 Node.js stdio MCP server (`mcp/`, compiled to `mcp/dist/`) verified
 against the running baseplate. The MCP server is an external process that
-calls the REST API over HTTP with a JWT obtained via its `login` tool, so
-the same service-layer permissions, validation and auditing apply
-unchanged; audit rows therefore record source `REST`. Read-only tools
-(`list_applications`, `get_application`) came first; write tools are a
-later batch.
+calls the REST API over HTTP, so the same service-layer permissions,
+validation and auditing apply unchanged; audit rows therefore record
+source `REST`. It deliberately has no `login` tool: tool arguments are
+filled by the model, so credentials are injected via environment variables
+in the MCP client config (`BASEPLATE_TOKEN`, or username/password the
+server uses to log in itself) and never pass through the model. Read-only
+tools (`list_applications`, `get_application`) came first; write tools are
+a later batch.
 
 ## Status
 
