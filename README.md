@@ -2,10 +2,10 @@
 
 A personal portfolio project: an enterprise API baseplate built with
 **Spring Boot 4 / Java 21**, designed so one service layer serves two
-entrances — **REST today, MCP next**.
+entrances — **REST and MCP**.
 
 > One enterprise API, two entrances. Humans and systems call REST;
-> AI agents will call MCP tools. Authorization, validation, state rules
+> AI agents call MCP tools. Authorization, validation, state rules
 > and auditing are written once, in the service layer, and shared by both.
 
 ## Why this exists
@@ -25,7 +25,8 @@ spec first, model executes, tests and review keep it honest.
 - **Unified errors** — RFC 9457 `ProblemDetail` everywhere, stable
   `errorCode`, `traceId` in every response, no stack-trace leakage.
 - **AOP audit trail** — `@Auditable` annotation records actor, action,
-  resource, result, duration and source (`REST` now, `MCP` in Phase 2),
+  resource, result, duration and source (currently `REST`; the MCP
+  entrance calls REST over HTTP, see below),
   in its own transaction so it survives business rollbacks.
 - **Traceability** — `X-Trace-Id` filter + MDC, request logging with
   sensitive-parameter masking.
@@ -96,6 +97,8 @@ src/main/java/com/angusyang/baseplate/
   sample/     application-request business module (controller + service)
 specs/        spec-driven development artifacts (source of truth)
 docs/decisions/  architecture decision records
+.specify/     Speckit constitution (derived from specs + ADRs)
+mcp/          Node.js stdio MCP server + call guides (see mcp/README.md)
 ```
 
 ## Built with an AI workflow
@@ -106,14 +109,20 @@ AI models against a written spec ([specs/spec.md](specs/spec.md)), quality
 locked in by tests and decision records
 ([docs/decisions/](docs/decisions/)).
 
-Phase 2 adds the MCP entrance. The MCP tools will be generated with my
-own `speckit-api-to-mcp` skill from
-[AngusPrimeYang/skills](https://github.com/AngusPrimeYang/skills) — turning
-"expose this API to agents" into a repeatable process instead of one-off
-handiwork. The tools will call the same service layer as REST, so
-permissions and auditing apply unchanged, with audit source marked `MCP`.
+Phase 2 added the MCP entrance by running my own `speckit-api-to-mcp`
+skill from [AngusPrimeYang/skills](https://github.com/AngusPrimeYang/skills)
+end to end (stages 0-8): Speckit constitution and rules derived from the
+existing spec/ADRs, one call guide per function (`mcp/guides/`), then a
+Node.js stdio MCP server (`mcp/`, compiled to `mcp/dist/`) verified
+against the running baseplate. The MCP server is an external process that
+calls the REST API over HTTP with a JWT obtained via its `login` tool, so
+the same service-layer permissions, validation and auditing apply
+unchanged; audit rows therefore record source `REST`. Read-only tools
+(`list_applications`, `get_application`) came first; write tools are a
+later batch.
 
 ## Status
 
-Phase 1 (baseplate + sample + tests) done. Phase 2 (MCP) next.
+Phase 1 (baseplate + sample + tests) and Phase 2 (MCP entrance via
+speckit-api-to-mcp) done.
 Personal project — not production experience.

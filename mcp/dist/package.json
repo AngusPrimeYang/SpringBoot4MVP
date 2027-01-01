@@ -1,0 +1,10 @@
+{
+  "name": "baseplate-mcp-server",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "index.mjs",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^3.25.76"
+  }
+}

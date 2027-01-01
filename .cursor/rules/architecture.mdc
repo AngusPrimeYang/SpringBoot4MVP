@@ -1,0 +1,13 @@
+---
+description: 專案結構與分層慣例（精簡版，完整原則見 .specify/memory/constitution.md）
+alwaysApply: true
+---
+
+# 架構 rules（精簡）
+
+- 單模組分包：`platform`（error/audit/security/jpa/web）、`auth`、`sample`；
+  `platform` 不得 import `sample`（ADR 0001）。
+- 業務規則只在 service 層；controller 與 MCP 工具皆為薄 adapter，
+  service 簽名不出現 servlet 型別。
+- MCP 在 `mcp/`（Node.js stdio，經 HTTP 呼叫 REST），不進 Java 原始碼。
+- 決策紀錄：`docs/decisions/`；規格：`specs/spec.md`。

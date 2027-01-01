@@ -37,3 +37,6 @@ target/
 .settings/
 .classpath
 .project
+
+# Node / MCP
+node_modules/

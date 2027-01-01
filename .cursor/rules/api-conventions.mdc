@@ -1,0 +1,12 @@
+---
+description: API 開發規範（精簡版，完整約束與適配註記見 constitution）
+alwaysApply: true
+---
+
+# API 規範（精簡）
+
+- 錯誤一律 ProblemDetail + `errorCode` + `traceId`，不洩漏 stack trace。
+- 認證 stateless JWT；寫入動作掛 `@Auditable`；排序欄位白名單。
+- MCP 工具沿用既有 DTO 形狀，原樣呈現 ProblemDetail 的
+  `errorCode`／`traceId`；token 只存記憶體、不寫 log。
+- 新 API 先更新 `specs/spec.md` 與呼叫指南（`mcp/guides/`），再實作。
