@@ -1,6 +1,7 @@
 package com.angusyang.baseplate.auth;
 
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -23,7 +24,13 @@ public class DemoUserSeeder implements CommandLineRunner {
 
     private void seed(String username, String password, AppUser.Role role) {
         if (users.findByUsername(username).isEmpty()) {
-            users.save(new AppUser(username, passwordEncoder.encode(password), role));
+            try {
+                users.saveAndFlush(new AppUser(username, passwordEncoder.encode(password), role));
+            } catch (DataIntegrityViolationException e) {
+                // Multi-replica deployment: another pod seeded the same user
+                // first and the unique username constraint rejected ours.
+                // That is the desired end state, not a startup failure.
+            }
         }
     }
 }

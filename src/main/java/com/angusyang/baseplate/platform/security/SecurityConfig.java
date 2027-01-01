@@ -69,7 +69,8 @@ public class SecurityConfig {
             .headers(headers -> headers.frameOptions(frame -> frame.deny()))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
-                .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                // Health sub-paths (liveness/readiness probes) must be public for Kubernetes probes.
+                .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().denyAll())

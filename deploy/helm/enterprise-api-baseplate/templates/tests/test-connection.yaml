@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "enterprise-api-baseplate.fullname" . }}-test-connection"
+  labels:
+    {{- include "enterprise-api-baseplate.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  containers:
+    - name: wget
+      image: busybox:1.37
+      command: ["wget", "-qO-", "http://{{ include "enterprise-api-baseplate.fullname" . }}:{{ .Values.service.port }}/actuator/health"]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL

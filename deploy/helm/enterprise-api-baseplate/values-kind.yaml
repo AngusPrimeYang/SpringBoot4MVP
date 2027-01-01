@@ -1,0 +1,17 @@
+# Overrides for the local/CI kind cluster (deploy/kind/kind-config.yaml).
+# Image is built locally and injected with `kind load docker-image`,
+# so it must not be pulled from a registry.
+image:
+  repository: baseplate
+  tag: dev
+  pullPolicy: IfNotPresent
+
+ingress:
+  className: traefik
+  host: baseplate.local
+
+postgres:
+  persistence:
+    # kind's built-in hostPath provisioner. Not real persistent storage:
+    # data dies with the cluster, which is fine for deployment practice.
+    storageClassName: standard

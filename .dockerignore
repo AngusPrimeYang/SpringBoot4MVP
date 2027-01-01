@@ -1,0 +1,11 @@
+.git
+.github
+target
+deploy
+docs
+specs
+*.md
+.idea
+.vscode
+*.iml
+.env

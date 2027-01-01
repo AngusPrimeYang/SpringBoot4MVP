@@ -1,0 +1,100 @@
+{{- if .Values.postgres.enabled }}
+# PostgreSQL for local/CI deployment practice only, so that 2 app replicas
+# share one database (H2 in-memory would give each pod its own data).
+# In a real environment this would be a managed database (e.g. RDS) and
+# postgres.enabled=false with config.datasourceUrl pointing at it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "enterprise-api-baseplate.postgres.fullname" . }}
+  labels:
+    {{- include "enterprise-api-baseplate.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  ports:
+    - port: 5432
+      targetPort: postgres
+      protocol: TCP
+      name: postgres
+  selector:
+    {{- include "enterprise-api-baseplate.postgres.selectorLabels" . | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "enterprise-api-baseplate.postgres.fullname" . }}
+  labels:
+    {{- include "enterprise-api-baseplate.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  serviceName: {{ include "enterprise-api-baseplate.postgres.fullname" . }}
+  selector:
+    matchLabels:
+      {{- include "enterprise-api-baseplate.postgres.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "enterprise-api-baseplate.postgres.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+          ports:
+            - name: postgres
+              containerPort: 5432
+              protocol: TCP
+          env:
+            - name: POSTGRES_DB
+              value: {{ .Values.postgres.auth.database | quote }}
+            - name: POSTGRES_USER
+              value: {{ .Values.postgres.auth.username | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "enterprise-api-baseplate.secretName" . }}
+                  key: POSTGRES_PASSWORD
+            # The postgres image otherwise chowns the data dir as root;
+            # with runAsUser 999 it needs PGDATA under the PVC mount.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", {{ .Values.postgres.auth.username | quote }}, "-d", {{ .Values.postgres.auth.database | quote }}]
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", {{ .Values.postgres.auth.username | quote }}, "-d", {{ .Values.postgres.auth.database | quote }}]
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.postgres.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        {{- if .Values.postgres.persistence.storageClassName }}
+        storageClassName: {{ .Values.postgres.persistence.storageClassName | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.postgres.persistence.size }}
+{{- end }}

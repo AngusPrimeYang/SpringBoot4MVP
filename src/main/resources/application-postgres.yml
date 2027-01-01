@@ -1,0 +1,18 @@
+# PostgreSQL profile, used by the Kubernetes deployment (deploy/).
+# Connection details come from the environment (ConfigMap + Secret in the
+# Helm chart); the defaults below only match the chart's example values for
+# local kind runs. Never put a real password here.
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/baseplate}
+    username: ${SPRING_DATASOURCE_USERNAME:baseplate}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      # Personal-project convenience so the schema exists on first deploy.
+      # A real deployment would use Flyway/Liquibase migrations and `validate`.
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect

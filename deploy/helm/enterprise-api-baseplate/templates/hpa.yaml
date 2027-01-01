@@ -1,0 +1,25 @@
+{{- if .Values.autoscaling.enabled }}
+# Requires metrics-server in the cluster (CI installs it with
+# --kubelet-insecure-tls for kind). CPU utilization is relative to
+# resources.requests.cpu, which is why requests must be set honestly.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "enterprise-api-baseplate.fullname" . }}
+  labels:
+    {{- include "enterprise-api-baseplate.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "enterprise-api-baseplate.fullname" . }}
+  minReplicas: {{ .Values.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.autoscaling.targetCPUUtilizationPercentage }}
+{{- end }}

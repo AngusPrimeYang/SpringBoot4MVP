@@ -101,6 +101,17 @@ docs/decisions/  architecture decision records
 mcp/          Node.js stdio MCP server + call guides (see mcp/README.md)
 ```
 
+## Deploy to Kubernetes (kind + Helm)
+
+The baseplate is containerized (`deploy/Dockerfile`, multi-stage,
+non-root) and deployed to a local kind cluster with a Helm chart:
+2 replicas, Actuator startup/liveness/readiness probes, HPA, PDB,
+Traefik Ingress, and a PostgreSQL StatefulSet so replicas share one
+database. CI creates the cluster and smoke-tests through Ingress.
+See [deploy/README.md](deploy/README.md) for the runbook, the
+ECS→Kubernetes mapping, failure drills, and the honest boundaries
+(personal deployment practice, not production cluster operations).
+
 ## Built with an AI workflow
 
 This project is deliberately built the way I work: architecture judgment

@@ -1,0 +1,8 @@
+apiVersion: v2
+name: enterprise-api-baseplate
+description: Helm chart for the Spring Boot 4 enterprise API baseplate (personal deployment practice on kind)
+type: application
+# Chart version: bump when templates/values change.
+version: 0.1.0
+# App version: informational, tracks the application release.
+appVersion: "0.0.1-SNAPSHOT"

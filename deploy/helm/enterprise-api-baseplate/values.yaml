@@ -1,0 +1,86 @@
+# Default values. Environment overrides live in values-kind.yaml (local/CI).
+# A future EKS values file would override image repository (ECR),
+# ingress class/annotations (ALB), storage class and secret handling —
+# the templates stay the same.
+
+replicaCount: 2
+
+image:
+  repository: baseplate
+  # Use a git SHA (or `dev` for kind-loaded images). `latest` defaults
+  # imagePullPolicy to Always, which breaks locally loaded kind images.
+  tag: dev
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  name: ""
+  # The app never calls the Kubernetes API, so no token is mounted.
+  automountServiceAccountToken: false
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  className: traefik
+  host: baseplate.local
+  annotations: {}
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 500m
+    memory: 768Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+config:
+  springProfilesActive: postgres
+  # Empty = chart computes jdbc:postgresql://<release>-postgres:5432/<db>.
+  datasourceUrl: ""
+  datasourceUsername: baseplate
+
+secret:
+  # EXAMPLE VALUES ONLY, for local kind runs. In any real environment set
+  # create=false and point existingSecret at a Secret managed outside git
+  # (External Secrets, Sealed Secrets, cloud secret manager, ...).
+  create: true
+  existingSecret: ""
+  jwtSecret: "example-only-jwt-secret-change-me-0123456789"
+  datasourcePassword: "example-only-db-password"
+
+postgres:
+  enabled: true
+  image:
+    repository: postgres
+    tag: 17-alpine
+    pullPolicy: IfNotPresent
+  auth:
+    database: baseplate
+    username: baseplate
+    # Password comes from secret.datasourcePassword (single source).
+  persistence:
+    size: 1Gi
+    # Empty = cluster default StorageClass. kind's default is `standard`
+    # (hostPath provisioner); see values-kind.yaml.
+    storageClassName: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi

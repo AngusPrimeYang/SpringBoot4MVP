@@ -1,0 +1,23 @@
+# kind cluster for local / CI deployment practice.
+#   kind create cluster --name baseplate --config deploy/kind/kind-config.yaml
+#
+# Node image is pinned so the Kubernetes version does not drift when kind
+# itself is upgraded. Bump deliberately, together with CI.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: baseplate
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.37.0
+    # Traefik is installed as a NodePort service on 30080 (see
+    # .github/workflows/deploy-smoke.yml); this maps it to the host so
+    # `curl -H 'Host: baseplate.local' localhost:8080/...` reaches Ingress.
+    # Port mappings are fixed at cluster creation time.
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8080
+        protocol: TCP
+  - role: worker
+    image: kindest/node:v1.37.0
+  - role: worker
+    image: kindest/node:v1.37.0

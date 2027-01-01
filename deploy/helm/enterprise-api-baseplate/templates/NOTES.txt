@@ -1,0 +1,17 @@
+Enterprise API Baseplate deployed as release {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
+
+Check rollout:
+  kubectl rollout status deployment/{{ include "enterprise-api-baseplate.fullname" . }} -n {{ .Release.Namespace }}
+  kubectl get pods,svc,ingress -n {{ .Release.Namespace }}
+
+Reach it through Ingress (kind maps host port 8080 to Traefik):
+  curl -H 'Host: {{ .Values.ingress.host }}' http://localhost:8080/actuator/health
+
+Or port-forward the Service directly:
+  kubectl port-forward svc/{{ include "enterprise-api-baseplate.fullname" . }} 18080:{{ .Values.service.port }} -n {{ .Release.Namespace }}
+  curl http://localhost:18080/actuator/health
+
+Run the chart's connectivity test:
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+Note: secret values in this chart are examples for local kind runs only.
