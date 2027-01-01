@@ -33,9 +33,12 @@ node dist/index.mjs
 
 Environment:
 
-- `BASEPLATE_TOKEN` — preferred. A JWT you obtained outside the model
-  (e.g. `curl -X POST localhost:8080/api/auth/login ...`), used directly
-  as the Bearer token.
+- `BASEPLATE_TOKEN` — preferred. A Personal Access Token you minted
+  outside the model (`POST /api/auth/tokens` with a login JWT; choose the
+  read-only `applications:read` scope for this server), used directly as
+  the Bearer token. A PAT is long-lived, scope-limited, and individually
+  revocable — the right credential for an agent. A login JWT also works
+  here but expires in 60 minutes and carries your full role.
 - `BASEPLATE_USERNAME` + `BASEPLATE_PASSWORD` — fallback. The server
   logs in itself on first use and re-logs-in automatically on 401.
 - `BASEPLATE_BASE_URL` — default `http://localhost:8080`
@@ -54,7 +57,7 @@ error. Tokens/passwords are never logged or returned to the model.
       "args": ["/absolute/path/to/SpringBoot4MVP/mcp/dist/index.mjs"],
       "env": {
         "BASEPLATE_BASE_URL": "http://localhost:8080",
-        "BASEPLATE_TOKEN": "<jwt-obtained-outside-the-model>"
+        "BASEPLATE_TOKEN": "<pat-obtained-outside-the-model>"
       }
     }
   }

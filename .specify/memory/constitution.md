@@ -24,7 +24,10 @@ demo 帳號僅供本機評估，README 必須明示。**模型永遠不碰憑證
 MCP 不得提供 login 工具（工具參數由模型填寫，憑證會經過模型
 context 與 log）；憑證一律由 MCP client 設定檔的環境變數注入
 （`BASEPLATE_TOKEN` 優先，或帳密成對由 server 自行登入），
-驗證在模型視野外完成。
+驗證在模型視野外完成。人用 JWT、系統/agent 用 Personal Access
+Token：PAT 具 scope（`applications:read`／`applications:write`）、
+可撤銷、僅存 SHA-256 雜湊、明文只顯示一次，且不帶 ROLE 權限
+（ADR 0004）；`BASEPLATE_TOKEN` 首選填唯讀 PAT。
 
 ### IV. 稽核不可繞過
 寫入型業務動作以 `@Auditable` AOP 記錄 actor/action/resource/result/
@@ -70,5 +73,7 @@ API 與 schema 皆為自有，故適配如下，明文記錄、不默默忽略�
   skill 產物（constitution／rules／呼叫指南）依 skill 使用繁體中文。
 - 本 constitution 修訂須註明日期與理由。
 
-**Version**: 1.0.1 | **Ratified**: 2027-01-01 | **Last Amended**: 2027-01-01
-（1.0.1：移除 MCP login 工具，憑證改環境變數注入——模型永遠不碰憑證。）
+**Version**: 1.0.2 | **Ratified**: 2027-01-01 | **Last Amended**: 2027-01-01
+（1.0.1：移除 MCP login 工具，憑證改環境變數注入——模型永遠不碰憑證。
+1.0.2：新增 PAT，原則 III 補「人用 JWT、agent 用 PAT」——agent 不應
+持有人的短效全權限 JWT，改持唯讀、可撤銷的 scoped token。）

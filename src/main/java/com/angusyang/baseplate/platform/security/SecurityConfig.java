@@ -1,8 +1,10 @@
 package com.angusyang.baseplate.platform.security;
 
+import com.angusyang.baseplate.auth.PersonalAccessTokenFilter;
 import com.angusyang.baseplate.platform.error.ErrorCode;
+import com.angusyang.baseplate.platform.error.ProblemDetailWriter;
 import com.angusyang.baseplate.platform.web.TraceIdFilter;
-import org.slf4j.MDC;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.domain.AuditorAware;
@@ -18,14 +20,15 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 @Configuration
@@ -53,16 +56,39 @@ public class SecurityConfig {
         };
     }
 
+    /**
+     * The PAT filter runs only inside the security chain (added below);
+     * disable Boot's automatic servlet-container registration of the
+     * @Component so it does not also run outside the chain.
+     */
+    @Bean
+    FilterRegistrationBean<PersonalAccessTokenFilter> patFilterRegistration(
+            PersonalAccessTokenFilter filter) {
+        FilterRegistrationBean<PersonalAccessTokenFilter> registration =
+                new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, SecurityProperties properties,
-                                    JwtDecoder jwtDecoder) throws Exception {
+                                    JwtDecoder jwtDecoder,
+                                    PersonalAccessTokenFilter patFilter) throws Exception {
         JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
         authorities.setAuthoritiesClaimName("roles");
         authorities.setAuthorityPrefix("ROLE_");
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(authorities);
 
+        // PATs (bp_pat_...) are authenticated by PersonalAccessTokenFilter;
+        // the JWT bearer filter must not try to decode them as JWTs.
+        DefaultBearerTokenResolver defaultResolver = new DefaultBearerTokenResolver();
+        BearerTokenResolver resolver = request ->
+                PersonalAccessTokenFilter.extractPat(request) != null
+                        ? null : defaultResolver.resolve(request);
+
         http
+            .addFilterBefore(patFilter, BearerTokenAuthenticationFilter.class)
             .csrf(csrf -> csrf.disable())
             .cors(cors -> cors.configurationSource(corsSource(properties)))
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -74,16 +100,17 @@ public class SecurityConfig {
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().denyAll())
             .oauth2ResourceServer(oauth -> oauth
+                .bearerTokenResolver(resolver)
                 .jwt(jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(converter))
                 .authenticationEntryPoint((req, res, ex) ->
-                        writeProblem(res, ErrorCode.UNAUTHENTICATED))
+                        ProblemDetailWriter.write(res, ErrorCode.UNAUTHENTICATED))
                 .accessDeniedHandler((req, res, ex) ->
-                        writeProblem(res, ErrorCode.FORBIDDEN)))
+                        ProblemDetailWriter.write(res, ErrorCode.FORBIDDEN)))
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((req, res, e) ->
-                        writeProblem(res, ErrorCode.UNAUTHENTICATED))
+                        ProblemDetailWriter.write(res, ErrorCode.UNAUTHENTICATED))
                 .accessDeniedHandler((req, res, e) ->
-                        writeProblem(res, ErrorCode.FORBIDDEN)));
+                        ProblemDetailWriter.write(res, ErrorCode.FORBIDDEN)));
         return http.build();
     }
 
@@ -96,19 +123,5 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);
         return source;
-    }
-
-    private void writeProblem(jakarta.servlet.http.HttpServletResponse response,
-                              ErrorCode code) throws java.io.IOException {
-        response.setStatus(code.status().value());
-        response.setContentType("application/problem+json");
-        Map<String, Object> body = Map.of(
-                "type", "https://baseplate.example/problems/" + code.name().toLowerCase(),
-                "title", code.title(),
-                "status", code.status().value(),
-                "detail", code.title(),
-                "errorCode", code.name(),
-                "traceId", String.valueOf(MDC.get(TraceIdFilter.MDC_KEY)));
-        response.getWriter().write(JsonMapper.builder().build().writeValueAsString(body));
     }
 }

@@ -22,6 +22,10 @@ spec first, model executes, tests and review keep it honest.
 - **Spring Security + stateless JWT** — login issues HS256 JWTs, validated
   by the OAuth2 resource-server support; BCrypt password hashing;
   method-level `@PreAuthorize`; CORS whitelist from config; security headers.
+- **Personal Access Tokens for systems/agents** — humans use JWT, agents
+  use scoped, revocable PATs (`applications:read` / `applications:write`),
+  hash-only storage, plaintext shown once, no role powers even for an
+  admin's token (see ADR 0004).
 - **Unified errors** — RFC 9457 `ProblemDetail` everywhere, stable
   `errorCode`, `traceId` in every response, no stack-trace leakage.
 - **AOP audit trail** — `@Auditable` annotation records actor, action,
@@ -68,6 +72,31 @@ curl -s -X POST localhost:8080/api/applications \
 Swagger UI: <http://localhost:8080/swagger-ui.html> ·
 Health: <http://localhost:8080/actuator/health>
 
+### Personal Access Tokens (for scripts and AI agents)
+
+A login JWT expires in 60 minutes and carries your full role — the wrong
+credential to hand an agent. Mint a scoped PAT instead (plaintext is
+shown once; only its SHA-256 hash is stored):
+
+```bash
+# Mint a read-only PAT (JWT required; a PAT cannot manage tokens)
+PAT=$(curl -s -X POST localhost:8080/api/auth/tokens \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"name":"mcp-agent","scopes":["applications:read"],"expiresInDays":90}' \
+  | jq -r .token)
+
+# Use it like any Bearer token — read-only, owner-scoped, revocable
+curl -s localhost:8080/api/applications -H "Authorization: Bearer $PAT"
+
+# List / revoke your tokens (JWT required)
+curl -s localhost:8080/api/auth/tokens -H "Authorization: Bearer $TOKEN"
+curl -s -X DELETE localhost:8080/api/auth/tokens/<id> \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+This is the credential the MCP server expects in `BASEPLATE_TOKEN`
+(see [mcp/README.md](mcp/README.md)).
+
 Run tests:
 
 ```bash
@@ -79,6 +108,9 @@ Run tests:
 | Method | Path                              | Role        | Notes                    |
 |--------|-----------------------------------|-------------|--------------------------|
 | POST   | `/api/auth/login`                 | public      | Returns JWT              |
+| POST   | `/api/auth/tokens`                | USER, ADMIN | Mint PAT, plaintext once |
+| GET    | `/api/auth/tokens`                | USER, ADMIN | Own PATs, no secrets     |
+| DELETE | `/api/auth/tokens/{id}`           | owner       | Revoke PAT               |
 | POST   | `/api/applications`               | USER, ADMIN | Create draft             |
 | GET    | `/api/applications`               | USER, ADMIN | Own items; admin sees all |
 | GET    | `/api/applications/{id}`          | owner/admin |                          |
@@ -93,7 +125,7 @@ Run tests:
 ```
 src/main/java/com/angusyang/baseplate/
   platform/   error handling, audit AOP, security, JPA base, web filters
-  auth/       users, login, demo seeding
+  auth/       users, login, Personal Access Tokens, demo seeding
   sample/     application-request business module (controller + service)
 specs/        spec-driven development artifacts (source of truth)
 docs/decisions/  architecture decision records
@@ -127,5 +159,6 @@ a later batch.
 ## Status
 
 Phase 1 (baseplate + sample + tests) and Phase 2 (MCP entrance via
-speckit-api-to-mcp) done.
+speckit-api-to-mcp) done; Personal Access Tokens added after Phase 2 so
+agents hold a scoped, revocable credential instead of a human's JWT.
 Personal project — not production experience.
